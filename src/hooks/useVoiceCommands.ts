@@ -94,6 +94,41 @@ interface VoiceCommandHandlers {
   onMoodChange?: (moodId: string) => void;
 }
 
+type AgentAction = { name: string; args: Record<string, string> };
+
+function authHeader(): Record<string, string> {
+  return { Authorization: `Bearer ${localStorage.getItem("token")}` };
+}
+
+async function askAgent(text: string): Promise<AgentAction[]> {
+  const res = await fetch(`${API_URL}/voice/agent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeader() },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.actions ?? [];
+}
+
+function runAgentAction(action: AgentAction, h: VoiceCommandHandlers) {
+  const actions: Record<string, () => void> = {
+    play: () => h.onPlay(action.args.query),
+    pause: () => h.onPause(),
+    next_track: () => h.onNext(),
+    previous_track: () => h.onPrevious(),
+    favorite: () => h.onFavorite(),
+    unfavorite: () => h.onUnfavorite?.(),
+    toggle_record: () => h.onRecord(),
+    set_mood: () => h.onMoodChange?.(action.args.mood_id),
+    generate_playlist: () => h.onGeneratePlaylist(action.args.prompt),
+  };
+  const run = actions[action.name];
+  if (run) run();
+  else log("agent: unknown action", action.name);
+}
+
+
 export function useVoiceCommands(handlers: VoiceCommandHandlers) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -234,7 +269,14 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
       return;
     }
 
-    log("no match:", t);
+   log("no match, asking agent:", rawText);
+   askAgent(rawText)
+     .then((actions) => {
+       if (!isListeningRef.current) return;
+       log("agent actions:", actions);
+       actions.forEach((a) => runAgentAction(a, handlersRef.current));
+     })
+     .catch((err) => console.warn("Agent request failed:", err));
   }, []);
 
   const sendChunkToWhisper = useCallback(async (blob: Blob) => {
@@ -247,6 +289,7 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
 
       const res = await fetch(`${API_URL}/voice/transcribe`, {
         method: "POST",
+        headers: authHeader(),
         body: formData,
       });
 

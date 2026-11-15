@@ -36,11 +36,9 @@ export function useAIPlaylist() {
   const generatePlaylist = async (prompt: string) => {
     setIsGenerating(true);
     try {
-      const token = localStorage.getItem("token"); 
-      const { data } = await api.post<AIPlaylistResult>(
-        `/ai/playlist?token=${token}`, 
-        { prompt },
-      );
+      const { data } = await api.post<AIPlaylistResult>("/ai/playlist", {
+        prompt,
+      });
       setQueue(data.tracks ?? []);
       setAiParams(data.ai_params ?? null);
       setCurrentIndex(0);
