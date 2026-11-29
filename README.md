@@ -7,7 +7,8 @@ A voice-controlled audio platform with real-time transcription, Spotify integrat
 - **Real-time recording** with live transcription via Speechmatics WebSocket API
 - **Spotify integration** — search, play, and browse tracks with infinite scroll
 - **Favorites** — save and manage favorite Spotify tracks
-- **Voice commands** — control playback, recording, favorites, and AI playlist generation hands-free (EN/RU/UK)
+- **Voice commands** — control playback, recording, favorites, moods, and AI playlist generation hands-free (EN/RU/UK)
+- **AI voice agent** — understands free-form phrases the fixed commands miss, including several actions in one phrase
 - **Vocali Studio** — real-time audio visualizer with multiple modes, moods, and audio sources
 - **Audio file management** — upload, playback with waveform visualization, download transcriptions
 - **Auth** — login, register, password reset with JWT tokens
@@ -19,10 +20,12 @@ A voice-controlled audio platform with real-time transcription, Spotify integrat
 | Frontend | React 19, TypeScript, Vite |
 | Styling | Tailwind CSS v4 |
 | State | Redux Toolkit |
-| Transcription | Speechmatics real-time API (WebSocket) |
-| Music | Spotify API (via FastAPI backend) |
+| Transcription | Speechmatics real-time API (recording), Groq Whisper via backend (voice commands) |
+| AI | OpenRouter via backend (voice agent, AI playlists) |
+| Music | Spotify API (via FastAPI backend), Last.fm API (Insights) |
 | Audio | WaveSurfer.js, Web Audio API |
-| Backend | FastAPI (separate repo) |
+| Backend | FastAPI (separate repo, deployed on Render) |
+| Hosting | Vercel |
 
 ## Vocali Studio
 
@@ -72,7 +75,13 @@ A dedicated dashboard at `/insights` that visualizes music trends and artist dat
 
 ## Voice Commands
 
-Voice control supports **English**, **Russian**, and **Ukrainian**. Toggle the microphone icon in the header to activate.
+Voice control supports **English**, **Russian**, and **Ukrainian**. Toggle the microphone icon in the header to activate. Requires a signed-in user.
+
+How it works (`src/hooks/useVoiceCommands.ts`):
+
+1. The microphone is recorded in 3-second chunks and each chunk is sent to `POST /voice/transcribe` (Groq Whisper on the backend).
+2. The text is matched against the fixed commands below (`src/constants/voiceCommands.ts`).
+3. If nothing matches, the phrase is sent to the AI voice agent (see below).
 
 | Action | EN | RU | UK |
 |--------|----|----|-----|
@@ -84,6 +93,30 @@ Voice control supports **English**, **Russian**, and **Ukrainian**. Toggle the m
 | Unfavorite | `remove from favorites / remove from favourites / remove favorite / remove favourite / delete from favorites / delete from favourites / delete favorite / delete favourite / unfavorite / unlike / unheart / remove bookmark / unsave` | `удалить из избранного / убрать из избранного / удали из избранного / убери из избранного / не нравится / разлюбить` | `видалити з улюблених / прибрати з улюблених / видали з улюблених / не подобається` |
 | Record | `start recording / stop recording / record` | `начать запись / остановить запись / записать` | `почати запис / зупинити запис / записати` |
 | Create playlist | `create / make / generate / build playlist` | `создай / сделай / сгенерируй плейлист` | `зроби / створи / згенеруй плейлист` |
+| Mood | `chill / party / focus / dark (mode)` | `режим чилл / режим вечеринки / режим фокуса / тёмный режим` | `режим чіл / режим вечірки / режим фокусу / темний режим` |
+
+Fixed commands must match the whole phrase. Phrases starting with a play word (`включи ...`) are always treated as a track search.
+
+### AI Voice Agent
+
+Phrases that match no fixed command go to `POST /voice/agent`. An LLM picks one or more actions (tool calling) and the app runs them with the same handlers as the fixed commands.
+
+| Agent action | Handler |
+|--------------|---------|
+| `play` | `onPlay(query)` |
+| `pause` / `next_track` / `previous_track` | `onPause` / `onNext` / `onPrevious` |
+| `favorite` / `unfavorite` | `onFavorite` / `onUnfavorite` |
+| `toggle_record` | `onRecord` |
+| `set_mood` | `onMoodChange(mood_id)` |
+| `generate_playlist` | `onGeneratePlaylist(prompt)` |
+
+Examples: "хочу послушать Coldplay", "эта надоела", "next song and like it", "хочется чего-то спокойного для учёбы на час".
+
+Known limitations:
+
+- A phrase can be cut across two 3-second chunks, so the agent may get half of it.
+- `next_track` / `previous_track` do nothing when no track is playing.
+- `toggle_record` toggles, so "start recording" stops a recording that is already running.
 
 ### AI Playlist Generation
 
@@ -92,7 +125,7 @@ Voice commands can generate full playlists via AI. Say something like:
 - "create jazz playlist for 30 minutes"
 - "create chill playlist music for 2 hours"
 
-The command is captured via the Web Speech API and matched by `PLAYLIST_REGEX` in `useVoiceCommands.ts`. The prompt is sent to `POST /ai/playlist` on the backend, which uses OpenRouter AI (`openai/gpt-oss-120b`) to parse the intent — extracting genre, BPM hint, duration, and number of tracks needed. Real tracks are then fetched from Spotify via `GET /spotify/search`. The resulting queue is displayed in the SpotifyPanel under the label **"AI Playlist · N tracks"**.
+The command is transcribed by Whisper and matched by `PLAYLIST_REGEX` in `src/constants/voiceCommands.ts` (or chosen by the voice agent). The prompt is sent to `POST /ai/playlist` on the backend (bearer token required), which uses OpenRouter AI (`openai/gpt-oss-120b`) to parse the intent — extracting genre, BPM hint, duration, and number of tracks needed. Real tracks are then fetched from Spotify via `GET /spotify/search`. The resulting queue is displayed in the SpotifyPanel under the label **"AI Playlist · N tracks"**.
 
 ## Setup
 
@@ -107,20 +140,34 @@ pnpm install
 Create a `.env` file based on `.env.example`:
 
 ```
-VITE_API_BASE_URL=http://localhost:8000/api
+VITE_API_BASE_URL=http://localhost:8000
 VITE_SPEECHMATICS_API_KEY=your_speechmatics_api_key
+VITE_LASTFM_API_KEY=your_lastfm_api_key
 ```
 
-- `VITE_API_BASE_URL` — FastAPI backend URL (handles auth, audio uploads, Spotify proxy)
+- `VITE_API_BASE_URL` — FastAPI backend URL, without `/api` and without a trailing slash
 - `VITE_SPEECHMATICS_API_KEY` — API key from [Speechmatics](https://www.speechmatics.com/) for real-time transcription
+- `VITE_LASTFM_API_KEY` — API key from [Last.fm](https://www.last.fm/api) for the Insights page
+
+To point local development at a local backend without touching `.env`, put `VITE_API_BASE_URL=http://localhost:8000` in `.env.local` (git-ignored, read by Vite on top of `.env`).
 
 ### Run
+
+Start the backend first (see the backend repo README), then:
 
 ```bash
 pnpm run dev
 ```
 
-The app runs at `http://localhost:3000`.
+The app runs at `http://localhost:3000`. Restart the dev server after changing any `.env` file.
+
+## Deployment
+
+The app is deployed on **Vercel**; every push to `main` triggers a new deployment.
+
+- Set `VITE_API_BASE_URL` (the Render backend URL) and the other `VITE_*` keys in Vercel → Settings → Environment Variables for the Production environment.
+- `VITE_*` values are baked in at build time, so redeploy after changing them.
+- When an API contract changes in both repos, deploy the backend first and the frontend right after.
 
 ## Scripts
 
@@ -135,9 +182,9 @@ The app runs at `http://localhost:3000`.
 src/
   components/     UI components (SpotifyPanel, FavoritesPanel, RealTimeRecording, studio/, etc.)
   constants/      Voice commands, studio config
-  hooks/          useSpotify, useVoiceCommands, useAudioFiles, useAudioAnalyzer, useVisualizer
-  pages/          Main, Auth, Login, Register, Studio
+  hooks/          useSpotify, useVoiceCommands, useAIPlaylist, useAudioFiles, useAudioAnalyzer, useVisualizer, useInsights
+  pages/          Main, Studio, Insights, auth pages (Login, Register, Confirmation, ForgotPassword, ResetPassword)
   redux/          Store and auth slice
-  services/       API client, Spotify service
+  services/       API client (adds the bearer token), Spotify and Last.fm services
   types/          TypeScript interfaces
 ```
