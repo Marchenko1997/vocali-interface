@@ -23,6 +23,8 @@ const HAS_LETTERS = /[a-zA-Zа-яА-ЯёЁіІїЇєЄґҐ]/;
 
 const log = (msg: string, ...args: unknown[]) => console.log("[Voice]", msg, ...args);
 
+
+
 function levenshtein(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -82,6 +84,12 @@ function extractAfterCommand(text: string, commands: string[]): string | null {
   return null;
 }
 
+export type AppState = {
+  playing: string | null;
+  recording: boolean;
+  mood: string | null;
+};
+
 interface VoiceCommandHandlers {
   onPlay: (query?: string) => void;
   onPause: () => void;
@@ -93,6 +101,8 @@ interface VoiceCommandHandlers {
   onGeneratePlaylist: (prompt: string) => void;
   onTranscript?: (text: string) => void;
   onMoodChange?: (moodId: string) => void;
+  getAppState?: () => AppState;
+  onAgentReply?: (text: string) => void;
 }
 
 type AgentAction = { name: string; args: Record<string, string> };
@@ -101,15 +111,17 @@ function authHeader(): Record<string, string> {
   return { Authorization: `Bearer ${localStorage.getItem("token")}` };
 }
 
-async function askAgent(text: string): Promise<AgentAction[]> {
+type AgentResponse = { actions: AgentAction[]; reply: string };
+
+async function askAgent(text: string, state?: AppState): Promise<AgentResponse> {
   const res = await fetch(`${API_URL}/voice/agent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeader() },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, state }),
   });
-  if (!res.ok) return [];
+  if (!res.ok) return { actions: [], reply: "" };
   const data = await res.json();
-  return data.actions ?? [];
+  return { actions: data.actions ?? [], reply: data.reply ?? "" };
 }
 
 function runAgentAction(action: AgentAction, h: VoiceCommandHandlers) {
@@ -276,11 +288,12 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
     }
 
    log("no match, asking agent:", rawText);
-   askAgent(rawText)
-     .then((actions) => {
+   askAgent(rawText, handlersRef.current.getAppState?.())
+     .then(({ actions, reply }) => {
        if (!isListeningRef.current) return;
-       log("agent actions:", actions);
+       log("agent actions:", actions, "reply:", reply);
        actions.forEach((a) => runAgentAction(a, handlersRef.current));
+       if (reply) handlersRef.current.onAgentReply?.(reply);
      })
      .catch((err) => console.warn("Agent request failed:", err));
   }, []);

@@ -245,6 +245,12 @@ const { log, addEntry } = useVoiceLog();
       setMood(moodId as MoodId, "voice");
       addEntry(`mood: ${moodId}`, "result");
     },
+    getAppState: () => ({
+      playing: selectedTrack?.name ?? null,
+      recording: showRealTimeRecording,
+      mood: activeMood ?? null,
+    }),
+    onAgentReply: (text) => addEntry(text, "result"),
   });
 
   const handleVoiceToggle = () => {
