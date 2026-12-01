@@ -15,6 +15,7 @@ import {
   MOOD_REGEX,
   MOOD_ID_MAP,
 } from "../constants/voiceCommands";
+import { createSpeechSegmenter, type SpeechSegmenter } from "./speechSegmenter";
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
@@ -130,7 +131,7 @@ function runAgentAction(action: AgentAction, h: VoiceCommandHandlers) {
 
 
 export function useVoiceCommands(handlers: VoiceCommandHandlers) {
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const segmenterRef = useRef<SpeechSegmenter | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const isListeningRef = useRef(false);
   const lastCommandRef = useRef<{ text: string; time: number }>({ text: "", time: 0 });
@@ -198,15 +199,20 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
       return;
     }
 
-    const playMatch = t.match(PLAY_REGEX);
-    if (playMatch?.[1]?.trim()) {
-      log("play:", playMatch[1].trim());
-      handlersRef.current.onPlay(playMatch[1].trim());
-      return;
-    }
-    const playQuery = extractAfterCommand(t, VOICE_COMMANDS.play);
+    const playQuery =
+      t.match(PLAY_REGEX)?.[1]?.trim() || extractAfterCommand(t, VOICE_COMMANDS.play);
     if (playQuery) {
-      log("play (fuzzy):", playQuery);
+      if (NEXT_REGEX.test(playQuery)) {
+        log("next (after play word)");
+        handlersRef.current.onNext();
+        return;
+      }
+      if (PREVIOUS_REGEX.test(playQuery)) {
+        log("previous (after play word)");
+        handlersRef.current.onPrevious();
+        return;
+      }
+      log("play:", playQuery);
       handlersRef.current.onPlay(playQuery);
       return;
     }
@@ -281,7 +287,7 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
 
   const sendChunkToWhisper = useCallback(async (blob: Blob) => {
     if (!isListeningRef.current) return;
-    if (blob.size < 15000) return;
+
 
     try {
       const formData = new FormData();
@@ -306,35 +312,13 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
     if (isListeningRef.current) return;
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      });
       streamRef.current = stream;
       isListeningRef.current = true;
-
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/ogg";
-
-      const startRecordingCycle = () => {
-        if (!isListeningRef.current || !streamRef.current) return;
-
-        const recorder = new MediaRecorder(streamRef.current, { mimeType });
-        mediaRecorderRef.current = recorder;
-
-        recorder.ondataavailable = (e) => {
-          if (e.data.size > 0) sendChunkToWhisper(e.data);
-        };
-
-        recorder.onstop = () => {
-          startRecordingCycle();
-        };
-
-        recorder.start();
-        setTimeout(() => {
-          if (recorder.state === "recording") recorder.stop();
-        }, 3000);
-      };
-
-      startRecordingCycle();
-
-      log("listening started (Whisper multilingual)");
+      segmenterRef.current = createSpeechSegmenter(stream, sendChunkToWhisper);
+      log("listening started (voice activity detection)");
     } catch (err) {
       console.warn("Microphone access denied:", err);
       isListeningRef.current = false;
@@ -344,10 +328,8 @@ export function useVoiceCommands(handlers: VoiceCommandHandlers) {
   const stopListening = useCallback(() => {
     isListeningRef.current = false;
 
-    if (mediaRecorderRef.current?.state === "recording") {
-      mediaRecorderRef.current.stop();
-    }
-    mediaRecorderRef.current = null;
+    segmenterRef.current?.stop();
+    segmenterRef.current = null;
 
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;

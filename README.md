@@ -79,7 +79,7 @@ Voice control supports **English**, **Russian**, and **Ukrainian**. Toggle the m
 
 How it works (`src/hooks/useVoiceCommands.ts`):
 
-1. The microphone is recorded in 3-second chunks and each chunk is sent to `POST /voice/transcribe` (Groq Whisper on the backend).
+1. The microphone volume is checked every 50 ms (`src/hooks/speechSegmenter.ts`, Web Audio `AnalyserNode`). Recording starts when you speak and stops after 0.7 s of silence, so each phrase is sent whole to `POST /voice/transcribe` (Groq Whisper on the backend). Silence is never sent.
 2. The text is matched against the fixed commands below (`src/constants/voiceCommands.ts`).
 3. If nothing matches, the phrase is sent to the AI voice agent (see below).
 
@@ -95,7 +95,7 @@ How it works (`src/hooks/useVoiceCommands.ts`):
 | Create playlist | `create / make / generate / build playlist` | `создай / сделай / сгенерируй плейлист` | `зроби / створи / згенеруй плейлист` |
 | Mood | `chill / party / focus / dark (mode)` | `режим чилл / режим вечеринки / режим фокуса / тёмный режим` | `режим чіл / режим вечірки / режим фокусу / темний режим` |
 
-Fixed commands must match the whole phrase. Phrases starting with a play word (`включи ...`) are always treated as a track search.
+Fixed commands must match the whole phrase. Phrases starting with a play word (`включи ...`) are treated as a track search, except when the rest is a next/previous command (`поставь следующую` skips to the next track).
 
 ### AI Voice Agent
 
@@ -114,7 +114,9 @@ Examples: "хочу послушать Coldplay", "эта надоела", "next
 
 Known limitations:
 
-- A phrase can be cut across two 3-second chunks, so the agent may get half of it.
+- Short single words are sometimes misheard by Whisper (e.g. "пауза" as "pausa"); the agent ignores phrases it cannot map to an action.
+- A quiet first sound (e.g. "в" in "включи") can be cut off, because recording starts only once the volume crosses the threshold.
+- Loud music from speakers can keep the phrase open until the 10 s limit; headphones avoid this.
 - `next_track` / `previous_track` do nothing when no track is playing.
 - `toggle_record` toggles, so "start recording" stops a recording that is already running.
 
