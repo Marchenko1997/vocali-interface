@@ -26,6 +26,13 @@ export default defineConfig({
   server: {
     port: 3000,
     host: true,
+    proxy: {
+      "/deezer": {
+        target: "https://api.deezer.com",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/deezer/, ""),
+      },
+    },
   },
   preview: {
     port: 3000,

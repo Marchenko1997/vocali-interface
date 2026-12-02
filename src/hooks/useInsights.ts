@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { lastfm } from "../services/lastfmApi";
+import { music } from "../services/musicApi";
 import type { TopArtist, TopTrack, Tag, ArtistAlbum } from "../types/insights";
-import { searchSpotifyTrack } from "../services/spotify";
 
 export const useInsights = () => {
   const [topArtists, setTopArtists] = useState<TopArtist[]>([]);
@@ -32,38 +31,16 @@ export const useInsights = () => {
       try {
         setLoading(true);
 
-        const [artistsRes, tracksRes] = await Promise.all([
-          lastfm.getTopArtists(12),
-          lastfm.getTopTracks(10),
+        const [artists, tracks] = await Promise.all([
+          music.getTopArtists(12),
+          music.getTopTracks(10),
         ]);
 
-        setTopArtists(artistsRes.artists?.artist ?? []);
-
-        const tracksWithSpotifyImages = await Promise.all(
-          (tracksRes.tracks?.track ?? []).map(async (track: any) => {
-            try {
-              const spotify = await searchSpotifyTrack(
-                `${track.name} ${track.artist.name}`,
-              );
-
-              const spotifyTrack = spotify?.tracks?.items?.[0];
-
-              return {
-                ...track,
-                spotifyImage: spotifyTrack?.album?.images?.[1]?.url || "",
-              };
-            } catch {
-              return {
-                ...track,
-                spotifyImage: "",
-              };
-            }
-          }),
-        );
-
-        setTopTracks(tracksWithSpotifyImages);
+        setTopArtists(artists);
+        setTopTracks(tracks);
       } catch (error) {
-        setError("Failed to load data from Last.fm");
+        console.error(error);
+        setError("Failed to load music data");
       } finally {
         setLoading(false);
       }
@@ -78,8 +55,7 @@ export const useInsights = () => {
     const loadSimilarArtists = async () => {
       try {
         setSimilarArtistsLoading(true);
-        const res = await lastfm.getSimilarArtists(selectedArtist, 10);
-        setSimilarArtists(res.similarartists?.artist ?? []);
+        setSimilarArtists(await music.getSimilarArtists(selectedArtist, 10));
       } finally {
         setSimilarArtistsLoading(false);
       }
@@ -89,27 +65,19 @@ export const useInsights = () => {
   }, [selectedArtist]);
 
   useEffect(() => {
-    if (!selectedArtist || !artistTopTracks.length) return;
-
-    const firstTrack = artistTopTracks[0];
-    if (!firstTrack?.name) return;
+    if (!selectedArtist) return;
 
     const loadSimilarTracks = async () => {
       try {
         setSimilarTracksLoading(true);
-        const res = await lastfm.getSimilarTracksExtended(
-          selectedArtist,
-          firstTrack.name,
-          10,
-        );
-        setSimilarTracks(res.similartracks?.track ?? []);
+        setSimilarTracks(await music.getSimilarTracks(selectedArtist, 10));
       } finally {
         setSimilarTracksLoading(false);
       }
     };
 
     loadSimilarTracks();
-  }, [selectedArtist, artistTopTracks]);
+  }, [selectedArtist]);
 
   useEffect(() => {
     if (!tags.length) return;
@@ -120,8 +88,7 @@ export const useInsights = () => {
     const loadTagArtists = async () => {
       try {
         setTagArtistsLoading(true);
-        const res = await lastfm.getTopArtistsByTag(mainTag, 12);
-        setTagArtists(res.topartists?.artist ?? []);
+        setTagArtists(await music.getTagTopArtists(mainTag, 12));
       } finally {
         setTagArtistsLoading(false);
       }
@@ -133,18 +100,18 @@ export const useInsights = () => {
   useEffect(() => {
     if (!selectedArtist) return;
 
-    lastfm.getArtistTopTags(selectedArtist).then(
-      (res) => setTags(res.toptags?.tag?.slice(0, 6) ?? []),
-      //
-    );
+    music
+      .getArtistTopTags(selectedArtist, 6)
+      .then(setTags)
+      .catch((err) => console.warn("Genres unavailable:", err));
   }, [selectedArtist]);
 
   useEffect(() => {
     if (!selectedArtist) return;
     setArtistAlbumsLoading(true);
-    lastfm
+    music
       .getArtistTopAlbums(selectedArtist, 8)
-      .then((data) => setArtistAlbums(data.topalbums?.album ?? []))
+      .then(setArtistAlbums)
       .finally(() => setArtistAlbumsLoading(false));
   }, [selectedArtist]);
 
@@ -155,31 +122,7 @@ export const useInsights = () => {
       try {
         setArtistTracksLoading(true);
 
-        const data = await lastfm.getArtistTopTracks(selectedArtist, 10);
-
-        const tracksWithSpotifyImages = await Promise.all(
-          (data.toptracks?.track ?? []).map(async (track: any) => {
-            try {
-              const spotify = await searchSpotifyTrack(
-                `${track.name} ${track.artist.name}`,
-              );
-
-              const spotifyTrack = spotify?.tracks?.items?.[0];
-
-              return {
-                ...track,
-                spotifyImage: spotifyTrack?.album?.images?.[1]?.url || "",
-              };
-            } catch {
-              return {
-                ...track,
-                spotifyImage: "",
-              };
-            }
-          }),
-        );
-
-        setArtistTopTracks(tracksWithSpotifyImages);
+        setArtistTopTracks(await music.getArtistTopTracks(selectedArtist, 10));
       } finally {
         setArtistTracksLoading(false);
       }
@@ -192,8 +135,7 @@ export const useInsights = () => {
     if (!searchQuery.trim()) return;
     try {
       setLoading(true);
-      const res = await lastfm.searchArtist(searchQuery);
-      setTopArtists(res.results?.artistmatches?.artist ?? []);
+      setTopArtists(await music.searchArtist(searchQuery));
     } catch (error) {
       setError("Search failed");
     } finally {

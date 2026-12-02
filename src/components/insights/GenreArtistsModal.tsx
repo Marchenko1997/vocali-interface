@@ -6,6 +6,7 @@ interface Artist {
   name: string;
   url: string;
   spotifyImg?: string;
+  image?: { "#text": string; size: string }[];
 }
 
 interface GenreArtistsModalProps {
@@ -80,13 +81,13 @@ useEffect(() => {
   setArtistsWithImages(
     artists.map((artist) => ({
       ...artist,
-      spotifyImg: "",
+      spotifyImg: artist.image?.[2]?.["#text"] || "",
     })),
   );
 
   artists.forEach(async (artist: any) => {
     try {
-      if (!artist.name) return;
+      if (!artist.name || artist.image?.[2]?.["#text"]) return;
 
       const spotifySearch = await searchSpotifyArtist(artist.name);
 

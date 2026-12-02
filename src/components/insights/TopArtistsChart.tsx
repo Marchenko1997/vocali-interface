@@ -147,7 +147,15 @@ const TopArtistsChart = ({
         )}
 
         <ResponsiveContainer width="100%" height={260}>
-          <BarChart data={data} barCategoryGap="32%">
+          <BarChart
+            data={data}
+            barCategoryGap="32%"
+            style={{ cursor: "pointer" }}
+            onClick={(state) => {
+              const artist = data[Number(state.activeIndex)];
+              if (artist) onBarClick(artist.fullName);
+            }}
+          >
             <XAxis
               dataKey="name"
               tick={{ fill: textMuted, fontSize: 11 }}
@@ -187,11 +195,7 @@ const TopArtistsChart = ({
             <Bar
               dataKey="listeners"
               radius={[8, 8, 0, 0]}
-              onClick={(d: { payload?: { fullName?: string } }) => {
-                if (d?.payload?.fullName) onBarClick(d.payload.fullName);
-              }}
               style={{
-                cursor: "pointer",
                 filter: "drop-shadow(0 0 6px rgba(168,85,247,0.3))",
               }}
             >

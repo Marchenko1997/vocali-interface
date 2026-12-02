@@ -6,6 +6,10 @@
   "devCommand": "pnpm dev",
   "rewrites": [
     {
+      "source": "/deezer/:path*",
+      "destination": "https://api.deezer.com/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

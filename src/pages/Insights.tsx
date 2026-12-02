@@ -10,7 +10,7 @@ import SplashScreen from "../components/SplashScreen";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import TopAlbumsGrid from "../components/insights/TopAlbumsGrid";
-import { lastfm } from "../services/lastfmApi";
+import { music } from "../services/musicApi";
 import GenreArtistsModal from "../components/insights/GenreArtistsModal";
 import DiscoverySection from "../components/insights/DiscoverySection";
 
@@ -27,9 +27,9 @@ const Insights = () => {
 
   const handleGenreSelect = async (genre: string) => {
     try {
-      const data = await lastfm.getTagTopArtists(genre, 12);
+      const data = await music.getTagTopArtists(genre, 12);
 
-      const artists = (data.topartists?.artist ?? []).map((a: any) => ({
+      const artists = data.map((a: any) => ({
         ...a,
         spotifyImg: "",
       }));

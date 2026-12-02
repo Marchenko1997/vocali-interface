@@ -22,7 +22,7 @@ A voice-controlled audio platform with real-time transcription, Spotify integrat
 | State | Redux Toolkit |
 | Transcription | Speechmatics real-time API (recording), Groq Whisper via backend (voice commands) |
 | AI | OpenRouter via backend (voice agent, AI playlists) |
-| Music | Spotify API (via FastAPI backend), Last.fm API (Insights) |
+| Music | Spotify API (via FastAPI backend), Deezer and MusicBrainz APIs (Insights) |
 | Audio | WaveSurfer.js, Web Audio API |
 | Backend | FastAPI (separate repo, deployed on Render) |
 | Hosting | Vercel |
@@ -64,11 +64,16 @@ Adjust how strongly the visualizer reacts to audio (0.2x – 3.0x) in real time.
 
 ## Insights
 
-A dedicated dashboard at `/insights` that visualizes music trends and artist data using the **Last.fm API**.
+A dedicated dashboard at `/insights` that visualizes music trends and artist data from free APIs (`src/services/musicApi.ts`):
+
+- **Deezer** — charts, artist search, top tracks, albums, similar artists and tracks. Deezer sends no CORS headers, so calls go through the `/deezer` proxy (`vite.config.ts` in dev, `vercel.json` in production).
+- **MusicBrainz** — artist genres and artists by genre. Called from the browser; limited to about one request per second, so genres can take a few seconds to load.
+
+Charts are regional (Deezer uses the requester's country), artist numbers are Deezer fans, and similarity percentages follow Deezer's order rather than a real score. Last.fm was dropped because its API now requires a paid Pro subscription.
 
 ### Features
 
-- **Top Artists & Tracks** — view globally popular artists and top tracks.
+- **Top Artists & Tracks** — view popular artists and top tracks.
 - **Interactive Charts** — features a Top Artists bar chart and a Genre donut chart for a visual breakdown of musical tags.
 - **Artist Search & Details** — search for any artist or click on an artist from the chart to dynamically view their specific top tags and statistics.
 - **Modern UI** — styled with a glassmorphism design and neon accents, fully supporting both dark and light themes.
@@ -144,13 +149,10 @@ Create a `.env` file based on `.env.example`:
 ```
 VITE_API_BASE_URL=http://localhost:8000
 VITE_SPEECHMATICS_API_KEY=your_speechmatics_api_key
-VITE_LASTFM_API_KEY=your_lastfm_api_key
 ```
 
 - `VITE_API_BASE_URL` — FastAPI backend URL, without `/api` and without a trailing slash
 - `VITE_SPEECHMATICS_API_KEY` — API key from [Speechmatics](https://www.speechmatics.com/) for real-time transcription
-- `VITE_LASTFM_API_KEY` — API key from [Last.fm](https://www.last.fm/api) for the Insights page
-
 To point local development at a local backend without touching `.env`, put `VITE_API_BASE_URL=http://localhost:8000` in `.env.local` (git-ignored, read by Vite on top of `.env`).
 
 ### Run
@@ -187,6 +189,6 @@ src/
   hooks/          useSpotify, useVoiceCommands, useAIPlaylist, useAudioFiles, useAudioAnalyzer, useVisualizer, useInsights
   pages/          Main, Studio, Insights, auth pages (Login, Register, Confirmation, ForgotPassword, ResetPassword)
   redux/          Store and auth slice
-  services/       API client (adds the bearer token), Spotify and Last.fm services
+  services/       API client (adds the bearer token), Spotify and Insights music services
   types/          TypeScript interfaces
 ```
