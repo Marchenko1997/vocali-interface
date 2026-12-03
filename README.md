@@ -7,6 +7,7 @@ A voice-controlled audio platform with real-time transcription, Spotify integrat
 - **Real-time recording** with live transcription via Speechmatics WebSocket API
 - **Spotify integration** — search, play, and browse tracks with infinite scroll
 - **Favorites** — save and manage favorite Spotify tracks
+- **My Playlists** — every AI playlist (voice or MCP client) is saved on the backend; open it in the Spotify panel or delete it
 - **Voice commands** — control playback, recording, favorites, moods, and AI playlist generation hands-free (EN/RU/UK)
 - **AI voice agent** — understands free-form phrases the fixed commands miss, including several actions in one phrase
 - **Vocali Studio** — real-time audio visualizer with multiple modes, moods, and audio sources

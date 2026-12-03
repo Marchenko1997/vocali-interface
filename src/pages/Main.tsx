@@ -19,11 +19,13 @@ import RealTimeRecording from "../components/RealTimeRecording";
 import SpotifyPanel from "../components/SpotifyPanel";
 import FavoritesPanel from "../components/FavoritesPanel";
 import AudioFilesList from "../components/AudioFilesList";
+import SavedPlaylistsList from "../components/SavedPlaylistsList";
 
 import { useAudioFiles } from "../hooks/useAudioFiles";
 import { useSpotify } from "../hooks/useSpotify";
 import { useVoiceCommands } from "../hooks/useVoiceCommands";
 import { useAIPlaylist } from "../hooks/useAIPlaylist";
+import { useSavedPlaylists, type SavedPlaylist } from "../hooks/useSavedPlaylists";
 import { useTheme } from "../context/ThemeContext";
 import SplashScreen from "../components/SplashScreen";
 import { useVoiceLog } from "../hooks/useVoiceLog";
@@ -203,7 +205,20 @@ const { log, addEntry } = useVoiceLog();
     removeFavorite,
     selectedTrack,
   } = spotify;
-  const { generatePlaylist, isGenerating, queue, clearQueue } = useAIPlaylist();
+  const { generatePlaylist: generateAIPlaylist, isGenerating, queue, clearQueue, loadQueue } = useAIPlaylist();
+  const savedPlaylists = useSavedPlaylists(isAuthenticated);
+
+  const generatePlaylist = async (prompt: string) => {
+    const tracks = await generateAIPlaylist(prompt);
+    if (tracks.length) savedPlaylists.refresh();
+  };
+
+  const openSavedPlaylist = async (playlist: SavedPlaylist) => {
+    const tracks = await savedPlaylists.openPlaylist(playlist.id);
+    if (!tracks.length) return;
+    loadQueue(tracks);
+    setShowSpotify(true);
+  };
  const { activeMood, moodSource, setMood } = useMood();
 
   const { startListening, stopListening } = useVoiceCommands({
@@ -819,6 +834,15 @@ const { log, addEntry } = useVoiceLog();
             onPageChange={audioFiles.handlePageChange}
             onDelete={audioFiles.handleDeleteAudio}
             onDownloadText={audioFiles.handleDownloadText}
+          />
+
+          {/* ── Saved Playlists ── */}
+          <SavedPlaylistsList
+            playlists={savedPlaylists.playlists}
+            loading={savedPlaylists.loading}
+            busyIds={savedPlaylists.busyIds}
+            onOpen={openSavedPlaylist}
+            onDelete={savedPlaylists.deletePlaylist}
           />
         </div>
       </main>

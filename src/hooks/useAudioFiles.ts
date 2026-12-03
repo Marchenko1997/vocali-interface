@@ -7,7 +7,7 @@ import type {
   AudioFilesResponse,
 } from "../types/main_interfaces";
 
-const getNotifyOptions = () => {
+export const getNotifyOptions = () => {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
 
   return {
@@ -31,7 +31,7 @@ const getNotifyOptions = () => {
         }),
   };
 };
-const getConfirmOptions = () => {
+export const getConfirmOptions = () => {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
 
   return {

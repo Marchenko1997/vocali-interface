@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import api from "../services/api";
 
-interface AITrack {
+export interface AITrack {
   id: string;
   name: string;
   artist: string;
@@ -51,6 +51,12 @@ export function useAIPlaylist() {
     }
   };
 
+  const loadQueue = useCallback((tracks: AITrack[]) => {
+    setQueue(tracks);
+    setAiParams(null);
+    setCurrentIndex(0);
+  }, []);
+
   const nextTrack = () =>
     setCurrentIndex((prev) => Math.min(prev + 1, queue.length - 1));
 
@@ -68,5 +74,6 @@ export function useAIPlaylist() {
     prevTrack,
     aiParams,
     clearQueue,
+    loadQueue,
   };
 }
