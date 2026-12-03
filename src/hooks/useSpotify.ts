@@ -27,7 +27,8 @@ export function useSpotify() {
 
   // Clean invalid favorites on mount
   useEffect(() => {
-    const cleaned = favorites.filter((t) => t && t.id && t.name && t.artists);
+    // Spotify tracks have `artists`, AI playlist tracks have `artist`
+    const cleaned = favorites.filter((t) => t && t.id && t.name && (t.artists || t.artist));
     if (cleaned.length !== favorites.length) setFavorites(cleaned);
   }, []);
 
@@ -39,6 +40,12 @@ export function useSpotify() {
   // Debounce player src update
 useEffect(() => {
   if (!selectedTrack) return;
+  // Full-length streams (Jamendo) play in StreamPlayer, not in the Spotify embed
+  if (selectedTrack.stream_url) {
+    setPlayerSrc("");
+    setIsPlayerLoading(false);
+    return;
+  }
   const timeout = setTimeout(() => {
     setPlayerSrc(
       `https://open.spotify.com/embed/track/${selectedTrack.id}?autoplay=1`, 

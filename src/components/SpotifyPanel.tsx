@@ -1,5 +1,6 @@
 import { Loader2, Music, Search } from "lucide-react";
 import TrackItem from "./TrackItem";
+import StreamPlayer from "./StreamPlayer";
 import { useRef, useState } from "react";
 import { useTheme } from "../context/ThemeContext";
 import type { MoodId, MoodSource } from "../context/MoodContext";
@@ -25,6 +26,7 @@ interface SpotifyPanelProps {
   activeMood?: MoodId | null;
   moodSource?: MoodSource | null;
   onClearQueue?: () => void;
+  onTrackEnded?: () => void;
 }
 
 const SpotifyPanel = ({
@@ -47,6 +49,7 @@ const SpotifyPanel = ({
   activeMood,
   moodSource,
   onClearQueue,
+  onTrackEnded = () => {},
 }: SpotifyPanelProps) => {
   const listRef = useRef<HTMLDivElement | null>(null);
   const [inputFocused, setInputFocused] = useState(false);
@@ -396,6 +399,11 @@ const SpotifyPanel = ({
             </p>
           </div>
         ) : null}
+
+        {/* Full-length stream player (Jamendo) */}
+        {selectedTrack?.stream_url && (
+          <StreamPlayer track={selectedTrack} onEnded={onTrackEnded} />
+        )}
 
         {/* Spotify Player */}
         <div

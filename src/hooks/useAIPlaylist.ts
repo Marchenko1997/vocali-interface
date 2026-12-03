@@ -10,6 +10,9 @@ export interface AITrack {
   preview_url: string | null;
   image: string | null;
   uri: string;
+  stream_url?: string;
+  source?: "jamendo";
+  license_url?: string;
 }
 
 interface AIPlaylistResult {

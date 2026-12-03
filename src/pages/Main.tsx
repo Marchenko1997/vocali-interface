@@ -219,6 +219,15 @@ const { log, addEntry } = useVoiceLog();
     loadQueue(tracks);
     setShowSpotify(true);
   };
+
+  /** Move through the AI playlist; returns false when the current track is not from it. */
+  const stepQueue = (delta: number) => {
+    const index = queue.findIndex((t) => t.id === selectedTrack?.id);
+    if (index < 0) return false;
+    const target = queue[index + delta];
+    if (target) spotify.selectTrack(target);
+    return true;
+  };
  const { activeMood, moodSource, setMood } = useMood();
 
   const { startListening, stopListening } = useVoiceCommands({
@@ -234,10 +243,10 @@ const { log, addEntry } = useVoiceLog();
       setTimeout(() => setShowSpotify(false), 0);
     },
     onNext: () => {
-      playNext();
+      if (!stepQueue(1)) playNext();
     },
     onPrevious: () => {
-      playPrevious();
+      if (!stepQueue(-1)) playPrevious();
     },
     onFavorite: () => {
       if (!selectedTrack) return;
@@ -802,6 +811,7 @@ const { log, addEntry } = useVoiceLog();
               activeMood={activeMood}
               moodSource={moodSource}
               onClearQueue={clearQueue}
+              onTrackEnded={() => stepQueue(1)}
             />
           </div>
 

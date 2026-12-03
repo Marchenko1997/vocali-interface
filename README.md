@@ -23,7 +23,7 @@ A voice-controlled audio platform with real-time transcription, Spotify integrat
 | State | Redux Toolkit |
 | Transcription | Speechmatics real-time API (recording), Groq Whisper via backend (voice commands) |
 | AI | OpenRouter via backend (voice agent, AI playlists) |
-| Music | Spotify API (via FastAPI backend), Deezer and MusicBrainz APIs (Insights) |
+| Music | Spotify API (via FastAPI backend), Jamendo full-length tracks (AI playlists, via backend), Deezer and MusicBrainz APIs (Insights) |
 | Audio | WaveSurfer.js, Web Audio API |
 | Backend | FastAPI (separate repo, deployed on Render) |
 | Hosting | Vercel |
@@ -133,7 +133,9 @@ Voice commands can generate full playlists via AI. Say something like:
 - "create jazz playlist for 30 minutes"
 - "create chill playlist music for 2 hours"
 
-The command is transcribed by Whisper and matched by `PLAYLIST_REGEX` in `src/constants/voiceCommands.ts` (or chosen by the voice agent). The prompt is sent to `POST /ai/playlist` on the backend (bearer token required), which uses OpenRouter AI (`openai/gpt-oss-120b`) to parse the intent — extracting genre, BPM hint, duration, and number of tracks needed. Real tracks are then fetched from Spotify via `GET /spotify/search`. The resulting queue is displayed in the SpotifyPanel under the label **"AI Playlist · N tracks"**.
+The command is transcribed by Whisper and matched by `PLAYLIST_REGEX` in `src/constants/voiceCommands.ts` (or chosen by the voice agent). The prompt is sent to `POST /ai/playlist` on the backend (bearer token required), which uses OpenRouter AI (`openai/gpt-oss-120b`) to parse the intent — extracting genre, duration and Jamendo tags. The backend fills the requested time with full-length, Creative Commons tracks from Jamendo and saves the playlist. The queue is displayed in the SpotifyPanel under the label **"AI Playlist · N tracks"**.
+
+Tracks with a `stream_url` play in `StreamPlayer` (`src/components/StreamPlayer.tsx`), a plain `<audio>` element with the artist credit and license link, instead of the Spotify embed. When a track ends, the next one in the AI playlist starts; voice "next" / "previous" also move through the AI playlist. Spotify tracks still use the embed, which plays 30-second previews unless the visitor is signed in to Spotify.
 
 ## Setup
 
